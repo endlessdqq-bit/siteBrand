@@ -70,19 +70,19 @@
     },
     {
       "id": "tavan-base",
-      "name": "Тӑван · базовая",
-      "model": "",
+      "name": "Оверсайз футболка «Тӑван»",
+      "model": "Женская модель",
       "cat": "tee",
-      "tag": "Хит",
-      "price": 2490,
+      "tag": "Принт",
+      "price": 2990,
       "colors": [
         "Чёрный"
       ],
-      "material": "100% хлопок, 190 г/м²",
-      "fit": "Классический",
-      "desc": "Логотип спереди, чистая спина",
-      "front": "photos/p_close2.jpg",
-      "back": "",
+      "material": "100% хлопок, 240 г/м²",
+      "fit": "Свободный",
+      "desc": "",
+      "front": "photos/mxehb6nf.jpg",
+      "back": "photos/mxehbfa1.jpg",
       "sizes": [
         {
           "s": "XS",
@@ -90,11 +90,11 @@
         },
         {
           "s": "S",
-          "st": "order"
+          "st": "in"
         },
         {
           "s": "M",
-          "st": "order"
+          "st": "in"
         },
         {
           "s": "L",
@@ -102,10 +102,18 @@
         },
         {
           "s": "XL",
-          "st": "order"
+          "st": "in"
         },
         {
           "s": "2XL",
+          "st": "order"
+        },
+        {
+          "s": "3XL",
+          "st": "order"
+        },
+        {
+          "s": "4XL",
           "st": "order"
         }
       ]
