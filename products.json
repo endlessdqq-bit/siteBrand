@@ -122,15 +122,16 @@
       "id": "secpel",
       "name": "Свитшот «Корни в ДНК»",
       "model": "Унисекс",
-      "cat": "oversize",
-      "tag": "Принт",
-      "price": 3290,
+      "cat": "Svitshot",
+      "tag": "С начёсом",
+      "price": 4490,
       "colors": [
-        "Чёрный"
+        "Чёрный",
+        "белый"
       ],
-      "material": "100% хлопок, 240 г/м²",
+      "material": "70% хлопок, 30% полиэстер 350 г/м²",
       "fit": "Свободный",
-      "desc": "Лого спереди, живописный принт на спине",
+      "desc": "",
       "front": "photos/mxehih1p.jpg",
       "back": "photos/mxehirz1.jpg",
       "sizes": [
