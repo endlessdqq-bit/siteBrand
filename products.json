@@ -221,22 +221,26 @@
       ]
     },
     {
-      "id": "tavan-hoodie",
-      "name": "Тӑван · худи",
-      "model": "",
-      "cat": "hoodie",
-      "tag": "",
-      "price": 4990,
+      "id": "hunav-long",
+      "name": "Зип худи «Корни в ДНК»",
+      "model": "Унисекс",
+      "cat": "Zip hoodie",
+      "tag": "С начёсом",
+      "price": 5990,
       "colors": [
         "Чёрный",
-        "Графит"
+        "белый"
       ],
-      "material": "100% хлопок, футер 320 г/м²",
-      "fit": "Свободный",
-      "desc": "Тёплое худи с вышитым знаком-древом",
-      "front": "photos/p_close.jpg",
-      "back": "",
+      "material": "70% хлопок, 30% полиэстер 350 г/м²",
+      "fit": "Оверсайз",
+      "desc": "",
+      "front": "photos/mxehzoik.jpg",
+      "back": "photos/mxei015w.jpg",
       "sizes": [
+        {
+          "s": "XS",
+          "st": "order"
+        },
         {
           "s": "S",
           "st": "order"
@@ -256,39 +260,13 @@
         {
           "s": "2XL",
           "st": "order"
-        }
-      ]
-    },
-    {
-      "id": "hunav-long",
-      "name": "Хунав · лонгслив",
-      "model": "",
-      "cat": "long",
-      "tag": "",
-      "price": 2990,
-      "colors": [
-        "Чёрный"
-      ],
-      "material": "100% хлопок, 210 г/м²",
-      "fit": "Прямой",
-      "desc": "Лонгслив с минималистичным лого",
-      "front": "photos/p_close2.jpg",
-      "back": "",
-      "sizes": [
+        },
         {
-          "s": "S",
+          "s": "3XL",
           "st": "order"
         },
         {
-          "s": "M",
-          "st": "order"
-        },
-        {
-          "s": "L",
-          "st": "order"
-        },
-        {
-          "s": "XL",
+          "s": "4XL",
           "st": "order"
         }
       ]
