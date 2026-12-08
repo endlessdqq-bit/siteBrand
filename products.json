@@ -171,19 +171,20 @@
     },
     {
       "id": "tavan-women",
-      "name": "Тӑван · женская",
-      "model": "Женская модель",
-      "cat": "tee",
-      "tag": "",
-      "price": 2690,
+      "name": "Худи «Корни в ДНК»",
+      "model": "Унисекс",
+      "cat": "Hoodie",
+      "tag": "С начёсом",
+      "price": 5590,
       "colors": [
-        "Чёрный"
+        "Чёрный",
+        "белый"
       ],
-      "material": "100% хлопок, 190 г/м²",
-      "fit": "Полуприталенный",
-      "desc": "Лого спереди, арт-принт на спине",
-      "front": "photos/p_sit.jpg",
-      "back": "photos/p_back.jpg",
+      "material": "70% хлопок, 30% полиэстер 350 г/м²",
+      "fit": "Свободный",
+      "desc": "",
+      "front": "photos/mxehv82c.jpg",
+      "back": "photos/mxehvmx6.jpg",
       "sizes": [
         {
           "s": "XS",
@@ -203,6 +204,18 @@
         },
         {
           "s": "XL",
+          "st": "order"
+        },
+        {
+          "s": "2XL",
+          "st": "order"
+        },
+        {
+          "s": "3XL",
+          "st": "order"
+        },
+        {
+          "s": "4XL",
           "st": "order"
         }
       ]
