@@ -1,20 +1,20 @@
 {
   "categories": [
     {
-      "id": "tee",
-      "name": "Футболки"
+      "id": "T-shirt",
+      "name": "Футболки оверсайз"
     },
     {
-      "id": "oversize",
-      "name": "Оверсайз"
-    },
-    {
-      "id": "hoodie",
+      "id": "Hoodie",
       "name": "Худи"
     },
     {
-      "id": "long",
-      "name": "Лонгсливы"
+      "id": "Zip hoodie",
+      "name": "Зип худи"
+    },
+    {
+      "id": "Svitshot",
+      "name": "Свитшот"
     }
   ],
   "products": [
@@ -120,8 +120,8 @@
     },
     {
       "id": "secpel",
-      "name": "Çеçпĕл · оверсайз",
-      "model": "",
+      "name": "Свитшот «Корни в ДНК»",
+      "model": "Унисекс",
       "cat": "oversize",
       "tag": "Принт",
       "price": 3290,
@@ -131,9 +131,13 @@
       "material": "100% хлопок, 240 г/м²",
       "fit": "Свободный",
       "desc": "Лого спереди, живописный принт на спине",
-      "front": "photos/p_front_m.jpg",
-      "back": "photos/art2.jpg",
+      "front": "photos/mxehih1p.jpg",
+      "back": "photos/mxehirz1.jpg",
       "sizes": [
+        {
+          "s": "XS",
+          "st": "order"
+        },
         {
           "s": "S",
           "st": "order"
@@ -152,6 +156,14 @@
         },
         {
           "s": "2XL",
+          "st": "order"
+        },
+        {
+          "s": "3XL",
+          "st": "order"
+        },
+        {
+          "s": "4XL",
           "st": "order"
         }
       ]
