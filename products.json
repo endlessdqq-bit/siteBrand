@@ -31,9 +31,13 @@
       "material": "100% хлопок, 240 г/м²",
       "fit": "Свободный",
       "desc": "",
-      "front": "photos/p_base.jpg",
-      "back": "photos/p_backart.jpg",
+      "front": "photos/mxegyizv.jpg",
+      "back": "photos/mxegyssz.jpg",
       "sizes": [
+        {
+          "s": "XS",
+          "st": "order"
+        },
         {
           "s": "S",
           "st": "order"
@@ -48,14 +52,18 @@
         },
         {
           "s": "XL",
-          "st": "order"
+          "st": "in"
         },
         {
           "s": "2XL",
-          "st": "order"
+          "st": "in"
         },
         {
           "s": "3XL",
+          "st": "order"
+        },
+        {
+          "s": "4XL",
           "st": "order"
         }
       ]
