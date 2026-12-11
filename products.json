@@ -1,10 +1,6 @@
 {
   "categories": [
     {
-      "id": "T-shirt",
-      "name": "Футболки оверсайз"
-    },
-    {
       "id": "Hoodie",
       "name": "Худи"
     },
@@ -15,6 +11,10 @@
     {
       "id": "Svitshot",
       "name": "Свитшот"
+    },
+    {
+      "id": "Tshirt",
+      "name": "Футболки оверсайз"
     }
   ],
   "products": [
