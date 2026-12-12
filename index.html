@@ -14,7 +14,7 @@
 <body>
 <style>
 /* Layout: тёмный editorial-каталог стритвир-бренда — тонкий sticky-хедер, спокойный герой,
-   орнаментальные разделители-меандр, сетка карточек с переключением перёд/спина, выезжающая корзина */
+   орнаментальные разделители-меандр, сетка карточек с переключением перед/спина, выезжающая корзина */
 :root{
   --bg:#0d0c0b;         /* тёплый чёрный */
   --surface:#141210;    /* карточка */
@@ -161,10 +161,10 @@ section[id],#about{scroll-margin-top:72px}
 .ph .back{opacity:0}
 .card.show-back .ph .front{opacity:0}
 .card.show-back .ph .back{opacity:1}
-.ph .toggle{position:absolute;left:10px;bottom:10px;z-index:3;display:flex;gap:4px}
+.ph .toggle{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}
 .ph .toggle button{background:rgba(13,12,11,.72);backdrop-filter:blur(6px);border:1px solid rgba(233,227,216,.18);
   color:var(--fg);font-family:var(--ff-display);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
-  padding:6px 10px;border-radius:2px;transition:.18s}
+  padding:6px 10px;border-radius:2px;transition:.18s;flex:none}
 .ph .toggle button.on{background:var(--fg);color:#141210;border-color:var(--fg)}
 .ph .badge{position:absolute;top:10px;right:10px;z-index:3;background:rgba(138,58,55,.9);color:#fff;
   font-family:var(--ff-display);font-size:10px;letter-spacing:.14em;text-transform:uppercase;padding:5px 9px;border-radius:2px}
@@ -582,7 +582,8 @@ function renderGrid(cat="all"){
   list.forEach(p=>{
     sel[p.id] = sel[p.id] || {size:null,color:0};
     const colors=(p.colors&&p.colors.length)?p.colors:["Чёрный"];
-    const hasBack=!!p.back;
+    const gallery=Array.isArray(p.photos)&&p.photos.length?p.photos:[p.front,p.back].filter(Boolean);
+    const hasGallery=gallery.length>1 || !!p.video;
     const card=document.createElement("article");
     card.className="card";
     const sizeBtns=(p.sizes||[]).map(z=>`<button class="sz st-${z.st}" data-size="${esc(z.s)}" data-st="${z.st}" title="${esc(z.s)} — ${STOCK[z.st]||""}">${esc(z.s)}</button>`).join("");
@@ -592,9 +593,9 @@ function renderGrid(cat="all"){
     card.innerHTML=`
       <div class="ph">
         ${p.tag?`<span class="badge">${esc(p.tag)}</span>`:``}
-        <img class="front" src="${esc(p.front)}" alt="${esc(p.name)} — перёд" loading="lazy">
-        ${hasBack?`<img class="back" src="${esc(p.back)}" alt="${esc(p.name)} — спина" loading="lazy">
-        <div class="toggle"><button class="on" data-view="front">Перёд</button><button data-view="back">Спина</button></div>`:``}
+        <img class="front" src="${esc(gallery[0]||p.front)}" alt="${esc(p.name)} — фото 1" loading="lazy">
+        ${hasGallery?`<div class="toggle">${gallery.map((_,n)=>`<button class="${n===0?'on':''}" data-photo="${n}" aria-label="Фото ${n+1}">${n+1}</button>`).join("")}${p.video?`<button data-video="1" aria-label="Видео товара">▶</button>`:``}</div>`:``}
+        ${p.video?`<video class="product-video" src="${esc(p.video)}" controls playsinline preload="none" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:2;background:#000"></video>`:``}
       </div>
       <div class="card-body">
         <div class="card-top">
@@ -615,27 +616,32 @@ function renderGrid(cat="all"){
           <span><span class="k">Крой:</span> ${esc(p.fit)}</span>
         </div>
         <div class="perks">
-          <div data-tip="${esc(p.material)}. Плотный, держит форму и цвет"><svg viewBox="0 0 24 24"><path d="M12 3c4 3 6 6 6 9a6 6 0 0 1-12 0c0-3 2-6 6-9z"/></svg><b>100% хлопок</b></div>
+          <div data-tip="${esc(p.material)}"><svg viewBox="0 0 24 24"><path d="M12 3c4 3 6 6 6 9a6 6 0 0 1-12 0c0-3 2-6 6-9z"/></svg><b>${esc((p.material||'').replace(/,?\s*\d+\s*г\/м².*/,''))}</b></div>
           <div data-tip="Авторская графика по мотивам чувашской культуры"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8l7 4 7-4M5 16l7-4 7 4"/></svg><b>Свой принт</b></div>
           <div data-tip="СДЭК, Почта России, Boxberry и самовывоз"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg><b>Доставка по РФ</b></div>
         </div>
         <button class="add">В корзину</button>
       </div>`;
 
-    // переключение перёд/спина: кнопки, клик по фото, свайп пальцем
-    const setView=back=>{
-      card.classList.toggle("show-back",back);
-      card.querySelectorAll(".toggle button").forEach(x=>x.classList.toggle("on",(x.dataset.view==="back")===back));
+    // Галерея товара: выбор фото, видео и свайп.
+    let photoIndex=0;
+    const ph=card.querySelector(".ph"), picture=ph.querySelector("img.front"), video=ph.querySelector(".product-video");
+    const setView=n=>{
+      if(n!=="video") photoIndex=(n+gallery.length)%gallery.length;
+      const playing=n==="video";
+      if(video){ video.style.display=playing?"block":"none"; if(!playing) video.pause(); }
+      picture.style.display=playing?"none":"block";
+      if(!playing){ picture.src=gallery[photoIndex]; picture.alt=`${p.name} — фото ${photoIndex+1}`; }
+      ph.querySelectorAll(".toggle button").forEach(x=>x.classList.toggle("on",playing?!!x.dataset.video:+x.dataset.photo===photoIndex));
     };
-    card.querySelectorAll(".toggle button").forEach(b=>{
-      b.addEventListener("click",e=>{ e.stopPropagation(); setView(b.dataset.view==="back"); });
-    });
-    if(hasBack){
-      const ph=card.querySelector(".ph"); let x0=null;
-      ph.addEventListener("click",()=>setView(!card.classList.contains("show-back")));
+    ph.querySelectorAll("[data-photo]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); setView(+b.dataset.photo); });
+    const videoButton=ph.querySelector("[data-video]");
+    if(videoButton) videoButton.onclick=e=>{ e.stopPropagation(); setView("video"); video.play().catch(()=>{}); };
+    if(gallery.length>1){
+      let x0=null;
       ph.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;},{passive:true});
       ph.addEventListener("touchend",e=>{ if(x0===null)return; const dx=e.changedTouches[0].clientX-x0; x0=null;
-        if(Math.abs(dx)>40) setView(dx<0); },{passive:true});
+        if(Math.abs(dx)>40) setView(photoIndex+(dx<0?1:-1)); },{passive:true});
     }
     // подсказки у плюсов — по тапу на телефоне
     card.querySelectorAll(".perks div").forEach(d=>d.addEventListener("click",()=>{

@@ -84,7 +84,8 @@ ol.steps b{color:var(--fg)}
 <div class="savebar" id="savebar"><span>Есть несохранённые изменения</span><button class="btn pri" id="saveBtn">Сохранить на сайт</button></div>
 <div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
-<input type="file" id="fileIn" accept="image/*" hidden>
+<input type="file" id="fileIn" accept="image/*" multiple hidden>
+<input type="file" id="videoIn" accept="video/mp4" hidden>
 
 <script>
 /* ===================================================================
@@ -94,6 +95,9 @@ const OWNER  = "endlessdqq-bit";
 const REPO   = "sitebrand";
 const BRANCH = "gh-pages";
 const STD_SIZES = ["XS","S","M","L","XL","2XL","3XL","4XL"];
+const MAX_PHOTOS = 20, MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+const isOuterwear = p => ["Hoodie","Zip hoodie","Svitshot"].includes(p.cat);
+const photosOf = p => Array.isArray(p.photos) && p.photos.length ? p.photos : [p.front,p.back].filter(Boolean);
 /* =================================================================== */
 
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
@@ -154,6 +158,15 @@ async function uploadPhoto(file){
   if(!r.ok) throw new Error("Фото не загрузилось");
   photoCache && photoCache.unshift(name);
   return {path:name,preview:"data:image/jpeg;base64,"+b64};
+}
+async function uploadVideo(file){
+  if(file.type!=="video/mp4" || !/\.mp4$/i.test(file.name)) throw new Error("Выбери видео MP4");
+  if(file.size>MAX_VIDEO_BYTES) throw new Error("Видео должно быть не больше 20 МБ");
+  const b64=await new Promise((ok,bad)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(",")[1]); r.onerror=()=>bad(new Error("Не удалось прочитать видео")); r.readAsDataURL(file); });
+  const name="photos/"+Date.now().toString(36)+".mp4";
+  const r=await gh(name,{method:"PUT",body:JSON.stringify({message:"Админка: видео товара",content:b64,branch:BRANCH})});
+  if(!r.ok) throw new Error("Видео не загрузилось");
+  return name;
 }
 const previews={}; // свежезагруженные фото показываем сразу, пока сайт обновляется
 const src = p => previews[p] || p;
@@ -287,7 +300,7 @@ function viewList(){
   });
   $("#add").onclick=()=>{
     DATA.products.push({id:"p"+Date.now().toString(36),name:"",model:"",cat:(DATA.categories[0]||{}).id||"",tag:"",price:0,
-      colors:["Чёрный"],material:"100% хлопок",fit:"",desc:"",front:"",back:"",sizes:["S","M","L","XL"].map(s=>({s,st:"order"}))});
+      colors:["Чёрный"],material:"",fit:"",desc:"",front:"",back:"",photos:[],video:"",sizes:["S","M","L","XL"].map(s=>({s,st:"order"}))});
     setDirty(); viewEdit(DATA.products.length-1);
   };
   app.querySelectorAll("[data-ci]").forEach(inp=>inp.oninput=()=>{ DATA.categories[+inp.dataset.ci][inp.dataset.f]=inp.value.trim(); setDirty(); });
@@ -304,9 +317,11 @@ function viewList(){
 /* ---------- редактирование товара ---------- */
 function viewEdit(i){
   editing=i; const p=DATA.products[i];
+  const photos=photosOf(p);
+  const setPhotos = list => { p.photos=list; p.front=list[0]||""; p.back=list[1]||""; setDirty(); viewEdit(i); };
   const have=new Map((p.sizes||[]).map(z=>[z.s,z.st]));
   const extra=(p.sizes||[]).map(z=>z.s).filter(s=>!STD_SIZES.includes(s));
-  const sizeList=[...STD_SIZES,...extra];
+  const sizeList=[...STD_SIZES.filter(s=>s!=="XS"||!isOuterwear(p)),...extra.filter(s=>s!=="XS"||!isOuterwear(p))];
   app.innerHTML=`
     <p style="margin-top:18px"><button class="btn sm" id="back">← Ко всем товарам</button></p>
     <h2>${p.name?esc(p.name):"Новый товар"}</h2>
@@ -339,14 +354,16 @@ function viewEdit(i){
       <p class="note">«— нет» — размер не показывается на сайте. Покупатель нажимает на размер и видит, в наличии он или под заказ.</p>
     </div>
 
-    <h2>Фото</h2>
+    <h2>Фото (${photos.length}/${MAX_PHOTOS})</h2>
+    <p class="note">Первое фото — главное. Меняй порядок стрелками.</p>
     <div class="photos">
-      ${["front","back"].map(k=>`<div class="pslot">
-        <div class="note" style="margin-bottom:6px">${k==="front"?"Перёд (главное)":"Спина (необязательно)"}</div>
-        ${p[k]?`<img src="${esc(src(p[k]))}" alt="">`:`<div class="empty">Нет фото</div>`}
-        <div class="b"><button class="btn sm" data-up="${k}">Загрузить</button><button class="btn sm" data-pick="${k}">Выбрать</button>${p[k]&&k==="back"?`<button class="btn sm red" data-clr="${k}">Убрать</button>`:""}</div>
-      </div>`).join("")}
+      ${photos.map((f,n)=>`<div class="pslot"><div class="note">${n===0?"Главное фото":`Фото ${n+1}`}</div>
+        <img src="${esc(src(f))}" alt=""><div class="b"><button class="btn sm" data-move="${n}" data-dir="-1" ${n===0?"disabled":""}>↑</button><button class="btn sm" data-move="${n}" data-dir="1" ${n===photos.length-1?"disabled":""}>↓</button><button class="btn sm red" data-remove="${n}">Убрать</button></div></div>`).join("")}
     </div>
+    <p><button class="btn sm" id="addPhotos" ${photos.length>=MAX_PHOTOS?"disabled":""}>+ Загрузить фото</button> <button class="btn sm" id="pickPhoto" ${photos.length>=MAX_PHOTOS?"disabled":""}>Выбрать из загруженных</button></p>
+    <h2>Видео товара</h2>
+    <div class="box">${p.video?`<video src="${esc(p.video)}" controls preload="metadata" style="max-width:100%;max-height:300px"></video><p><button class="btn sm red" id="removeVideo">Убрать видео</button></p>`:`<p class="note">Видео не добавлено.</p>`}
+      <button class="btn sm" id="addVideo">${p.video?"Заменить видео":"Загрузить MP4"}</button><p class="note">Необязательно, до 20 МБ.</p></div>
 
     <label class="chk"><input type="checkbox" id="hidden"${p.hidden?" checked":""}> Скрыть товар с сайта (не удаляя)</label>
     <p style="margin-top:28px;display:flex;gap:10px;flex-wrap:wrap">
@@ -355,8 +372,9 @@ function viewEdit(i){
     </p>`;
 
   $("#back").onclick=viewList;
-  app.querySelectorAll("[data-k]").forEach(el=>el.oninput=()=>{
-    p[el.dataset.k] = el.type==="number" ? (+el.value||0) : el.value.trim(); setDirty();
+  app.querySelectorAll("[data-k]").forEach(el=>{
+    el.oninput=()=>{ p[el.dataset.k] = el.type==="number" ? (+el.value||0) : el.value.trim(); setDirty(); };
+    if(el.dataset.k==="cat") el.onchange=()=>{ if(isOuterwear(p)) p.sizes=(p.sizes||[]).filter(z=>z.s!=="XS"); setDirty(); viewEdit(i); };
   });
   $("#colors").oninput=e=>{ p.colors=e.target.value.split(",").map(s=>s.trim()).filter(Boolean); setDirty(); };
   app.querySelectorAll("[data-sz]").forEach(sl=>sl.onchange=()=>{
@@ -365,28 +383,34 @@ function viewEdit(i){
     p.sizes=order; setDirty();
   });
   $("#hidden").onchange=e=>{ p.hidden=e.target.checked||undefined; setDirty(); };
-  app.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>{ p[b.dataset.clr]=""; setDirty(); viewEdit(i); });
-  app.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{
+  app.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>{ const n=+b.dataset.move, m=n+(+b.dataset.dir), next=[...photos]; [next[n],next[m]]=[next[m],next[n]]; setPhotos(next); });
+  app.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>setPhotos(photos.filter((_,n)=>n!==+b.dataset.remove)));
+  $("#addPhotos").onclick=()=>{
     const fi=$("#fileIn"); fi.value="";
     fi.onchange=async()=>{
-      const f=fi.files[0]; if(!f) return;
-      b.disabled=true; b.textContent="Загружаю…";
-      try{ const r=await uploadPhoto(f); previews[r.path]=r.preview; p[b.dataset.up]=r.path; setDirty(); toast("Фото загружено"); viewEdit(i); }
-      catch(e){ toast(e.message); b.disabled=false; b.textContent="Загрузить"; }
+      const files=[...fi.files]; if(!files.length) return;
+      if(photos.length+files.length>MAX_PHOTOS) return toast(`Можно добавить не больше ${MAX_PHOTOS} фото`);
+      const btn=$("#addPhotos"); btn.disabled=true; btn.textContent="Загружаю…";
+      const next=[...photos];
+      try{
+        for(const f of files){ const r=await uploadPhoto(f); previews[r.path]=r.preview; next.push(r.path); setPhotos(next); }
+        toast("Фото загружены");
+      }catch(e){ setPhotos(next); toast(e.message,4000); }
     };
     fi.click();
-  });
-  app.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{
-    const k=b.dataset.pick;
+  };
+  $("#pickPhoto").onclick=async()=>{
     $("#modalBox").innerHTML=`<p class="note">Загружаю фото…</p>`; $("#modal").classList.add("on");
     try{
       const list=await listPhotos();
       $("#modalBox").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Выбери фото</b><button class="btn sm" id="mclose">Закрыть</button></div>
         <div class="gal">${list.map(f=>`<img src="${esc(src(f))}" data-f="${esc(f)}" loading="lazy">`).join("")||`<p class="note">Пока нет фото — нажми «Загрузить».</p>`}</div>`;
       $("#mclose").onclick=()=>$("#modal").classList.remove("on");
-      $("#modalBox").querySelectorAll("[data-f]").forEach(im=>im.onclick=()=>{ p[k]=im.dataset.f; setDirty(); $("#modal").classList.remove("on"); viewEdit(i); });
+      $("#modalBox").querySelectorAll("[data-f]").forEach(im=>im.onclick=()=>{ if(!photos.includes(im.dataset.f)) setPhotos([...photos,im.dataset.f]); $("#modal").classList.remove("on"); });
     }catch(e){ $("#modal").classList.remove("on"); toast(e.message); }
-  });
+  };
+  if(p.video) $("#removeVideo").onclick=()=>{ p.video=""; setDirty(); viewEdit(i); };
+  $("#addVideo").onclick=()=>{ const fi=$("#videoIn"); fi.value=""; fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return; const btn=$("#addVideo"); btn.disabled=true; btn.textContent="Загружаю…"; try{ p.video=await uploadVideo(f); setDirty(); viewEdit(i); toast("Видео загружено"); }catch(e){ toast(e.message,4000); btn.disabled=false; btn.textContent="Загрузить MP4"; } }; fi.click(); };
   $("#dup").onclick=()=>{ const c=JSON.parse(JSON.stringify(p)); c.id="p"+Date.now().toString(36); c.name=(p.name||"")+" (копия)"; DATA.products.splice(i+1,0,c); setDirty(); viewEdit(i+1); toast("Копия создана"); };
   $("#del").onclick=()=>{ if(!confirm(`Удалить «${p.name||"товар"}»?`)) return; DATA.products.splice(i,1); setDirty(); viewList(); };
   window.scrollTo({top:0,behavior:"smooth"});
@@ -395,6 +419,7 @@ $("#modal").onclick=e=>{ if(e.target.id==="modal") $("#modal").classList.remove(
 
 /* ---------- сохранение ---------- */
 $("#saveBtn").onclick=async()=>{
+  if(DATA.products.some(p=>photosOf(p).length>MAX_PHOTOS)){ toast(`У товара может быть не больше ${MAX_PHOTOS} фото`,3500); return; }
   const bad=DATA.products.find(p=>!p.name||!p.front||!(p.sizes||[]).length);
   if(bad && !bad.hidden){ toast(`У товара «${bad.name||"без названия"}» не хватает названия, фото или размеров`,3500); return; }
   const btn=$("#saveBtn"); btn.disabled=true; btn.textContent="Сохраняю…";
