@@ -73,6 +73,16 @@ ol.steps b{color:var(--fg)}
 .cats .ct{display:flex;gap:8px;margin-bottom:8px}
 .cats .ct input:first-child{max-width:140px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--muted);font-size:13px}
+.orders-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.order-group{margin:12px 0 22px}
+.order-group h3{font-size:14px;color:var(--muted);margin:0 0 8px}
+.order-card{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:14px;margin:8px 0}
+.order-top{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.order-top b{font-size:16px}.order-top time{color:var(--muted);font-size:13px}
+.order-card p{margin:8px 0}.order-card a{color:var(--fg)}
+.order-card ul{margin:8px 0;padding-left:20px}
+.order-card label{margin:10px 0 4px;font-size:13px}
+.order-card select{max-width:210px}
 @media(max-width:560px){.row{grid-template-columns:1fr}}
 </style>
 </head>
@@ -101,6 +111,7 @@ const photosOf = p => Array.isArray(p.photos) && p.photos.length ? p.photos : [p
 /* =================================================================== */
 
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
+const ORDER_API = location.hostname.endsWith("github.io") ? "https://tavanrb.ru" : "";
 const $ = s => document.querySelector(s);
 const app = $("#app");
 const esc = t => String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -273,9 +284,56 @@ async function viewPassword(){
 
 /* ---------- список ---------- */
 const catName = id => (DATA.categories.find(c=>c.id===id)||{}).name || "без раздела";
+const ORDER_STATUSES = {new:"Новый",working:"В работе",shipped:"Отправлен",completed:"Завершен"};
+async function orderRequest(path, options={}){
+  const response = await fetch(ORDER_API+path, {
+    ...options, cache:"no-store",
+    headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})}
+  });
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error||`Сервер заказов ответил: ${response.status}`);
+  return data;
+}
+async function loadOrders(){
+  const panel=$("#ordersPanel"); if(!panel) return;
+  panel.innerHTML='<p class="note">Загружаю заказы…</p>';
+  try{
+    const {orders}=await orderRequest("/api/orders");
+    if(!panel.isConnected) return;
+    if(!orders.length){ panel.innerHTML='<p class="note">Пока нет заказов.</p>'; return; }
+    panel.innerHTML=Object.entries(ORDER_STATUSES).map(([status,label])=>{
+      const group=orders.filter(o=>(o.status||"new")===status);
+      return `<section class="order-group"><h3>${label} · ${group.length}</h3>${group.map(o=>{
+        const date=new Date(o.date);
+        const when=Number.isNaN(date.getTime())?"":date.toLocaleString("ru-RU");
+        return `<article class="order-card" data-order="${+o.number}">
+          <div class="order-top"><b>Заказ №${esc(o.number)}</b><time>${esc(when)}</time></div>
+          <p>${esc(o.name)} · <a href="tel:${esc(String(o.phone).replace(/[^+\d]/g,""))}">${esc(o.phone)}</a>${o.city?` · ${esc(o.city)}`:""}</p>
+          <p class="note">Доставка: ${esc(o.delivery||"Не указана")}${o.comment?` · Комментарий: ${esc(o.comment)}`:""}</p>
+          <ul>${(o.items||[]).map(i=>`<li>${esc(i.name)} · ${esc(i.size)} · ${esc(i.color)} × ${esc(i.qty)}</li>`).join("")}</ul>
+          <b>${(+o.total||0).toLocaleString("ru-RU")} ₽</b>
+          <label for="status-${+o.number}">Статус</label>
+          <select id="status-${+o.number}" data-status="${+o.number}">${Object.entries(ORDER_STATUSES).map(([key,title])=>`<option value="${key}"${key===status?" selected":""}>${title}</option>`).join("")}</select>
+        </article>`;
+      }).join("")||'<p class="note">Нет заказов</p>'}</section>`;
+    }).join("");
+    panel.querySelectorAll("[data-status]").forEach(select=>select.onchange=async()=>{
+      const previous=orders.find(o=>o.number===+select.dataset.status)?.status||"new";
+      select.disabled=true;
+      try{
+        await orderRequest("/api/orders/status",{method:"POST",body:JSON.stringify({number:+select.dataset.status,status:select.value})});
+        toast("Статус заказа сохранён"); await loadOrders();
+      }catch(e){ select.value=previous; select.disabled=false; toast(e.message,4000); }
+    });
+  }catch(e){
+    panel.innerHTML=`<p class="note">Не удалось загрузить заказы: ${esc(e.message)}. Проверь доступность tavanrb.ru и сервер заявок.</p>`;
+  }
+}
 function viewList(){
   editing=null;
   app.innerHTML=`
+    <div class="orders-head"><h2>Заказы</h2><button class="btn sm" id="refreshOrders">Обновить</button></div>
+    <div id="ordersPanel" aria-live="polite"></div>
     <h2>Товары</h2>
     <div class="plist">${DATA.products.map((p,i)=>`
       <div class="pi${p.hidden?" hid":""}" data-i="${i}">
@@ -292,6 +350,8 @@ function viewList(){
     </div>
     <p class="note" style="margin-top:24px">После «Сохранить на сайт» изменения появятся на сайте примерно через 1–2 минуты.</p>
     <p style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" id="pwBtn">🔒 Пароль для входа</button><button class="btn sm" id="logout">Выйти</button></p>`;
+  $("#refreshOrders").onclick=loadOrders;
+  loadOrders();
   app.querySelectorAll(".pi").forEach(el=>el.onclick=e=>{ if(e.target.closest(".mv")) return; viewEdit(+el.dataset.i); });
   app.querySelectorAll("[data-up],[data-dn]").forEach(b=>b.onclick=()=>{
     const i=+(b.dataset.up??b.dataset.dn), j=b.dataset.up!==undefined?i-1:i+1;

@@ -21,6 +21,9 @@ const CHAT_ID   = process.env.TG_CHAT_ID || "";
 fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
 const ORDERS  = path.join(DATA_DIR, "orders.jsonl");
 const COUNTER = path.join(DATA_DIR, "counter.txt");
+const STATUSES = path.join(DATA_DIR, "order-status.jsonl");
+const STATUS_VALUES = new Set(["new", "working", "shipped", "completed"]);
+const ADMIN_ORIGIN = "https://endlessdqq-bit.github.io";
 
 const STOCK = { in: "в наличии", order: "под заказ" };
 const RUB = n => n.toLocaleString("ru-RU") + " ₽";
@@ -64,6 +67,54 @@ async function sendTelegram(text) {
 function send(res, code, obj) {
   res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(obj));
+}
+
+/* Админка использует тот же ключ GitHub, которым владелец меняет каталог.
+   Проверяем владельца через GitHub на каждом запросе, ключ не сохраняем. */
+async function checkAdmin(req) {
+  const match = /^Bearer (\S+)$/.exec(req.headers.authorization || "");
+  if (!match) return false;
+  try {
+    const r = await fetch("https://api.github.com/user", {
+      headers: { Authorization: `Bearer ${match[1]}`, Accept: "application/vnd.github+json", "User-Agent": "tavan-orders" },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!r.ok) return false;
+    const user = await r.json();
+    return user.login?.toLowerCase() === "endlessdqq-bit";
+  } catch (e) { return false; }
+}
+
+function readOrders() {
+  const rows = file => {
+    try { return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line)); }
+    catch (e) { if (e.code === "ENOENT") return []; throw e; }
+  };
+  const statuses = new Map(rows(STATUSES).map(row => [row.number, row.status]));
+  return rows(ORDERS).map(order => ({ ...order, status: statuses.get(order.number) || "new" }))
+    .sort((a, b) => b.number - a.number);
+}
+
+async function handleAdmin(req, res, url) {
+  if (!await checkAdmin(req)) return send(res, 401, { ok: false, error: "Нужен вход владельца GitHub" });
+  if (req.method === "GET" && url === "/api/orders") return send(res, 200, { ok: true, orders: readOrders() });
+  if (req.method === "POST" && url === "/api/orders/status") {
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 1000) return send(res, 413, { ok: false, error: "Слишком большой запрос" });
+    }
+    let body;
+    try { body = JSON.parse(raw); } catch (e) { return send(res, 400, { ok: false, error: "Неверные данные" }); }
+    const number = Number(body.number), status = body.status;
+    if (!Number.isSafeInteger(number) || !STATUS_VALUES.has(status))
+      return send(res, 400, { ok: false, error: "Неверный номер или статус" });
+    if (!readOrders().some(order => order.number === number))
+      return send(res, 404, { ok: false, error: "Заказ не найден" });
+    fs.appendFileSync(STATUSES, JSON.stringify({ number, status, date: new Date().toISOString() }) + "\n", { mode: 0o600 });
+    return send(res, 200, { ok: true, number, status });
+  }
+  return send(res, 404, { ok: false });
 }
 
 async function handleOrder(req, res) {
@@ -117,7 +168,18 @@ async function handleOrder(req, res) {
 
 http.createServer((req, res) => {
   const url = (req.url || "").split("?")[0];
+  if (req.headers.origin === ADMIN_ORIGIN) {
+    res.setHeader("Access-Control-Allow-Origin", ADMIN_ORIGIN);
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Vary", "Origin");
+  }
+  if (req.method === "OPTIONS" && url.startsWith("/api/orders")) {
+    res.writeHead(req.headers.origin === ADMIN_ORIGIN ? 204 : 403); return res.end();
+  }
   if (req.method === "GET" && url === "/api/health") return send(res, 200, { ok: true, telegram: !!(BOT_TOKEN && CHAT_ID) });
   if (req.method === "POST" && url === "/api/order") return handleOrder(req, res).catch(() => send(res, 500, { ok: false, error: "Ошибка сервера" }));
+  if (url === "/api/orders" || url === "/api/orders/status")
+    return handleAdmin(req, res, url).catch(() => send(res, 500, { ok: false, error: "Не удалось прочитать заказы" }));
   send(res, 404, { ok: false });
 }).listen(PORT, "127.0.0.1", () => console.log("Тӑван: приём заявок на порту " + PORT));
